@@ -1,6 +1,7 @@
 # Assignment Similarity Detector (Similix)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/amitoj0024/Assignment-Similarity-Detector)
+[![CI & Deploy to GitHub](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml/badge.svg)](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector)
 
 A full-stack web application designed for educators to collect student assignments (`.pdf`, `.docx`, `.txt`), detect textual similarity across every unique submission pair, inspect side-by-side highlighted matching passages, and export downloadable PDF similarity reports.
 
@@ -8,16 +9,18 @@ A full-stack web application designed for educators to collect student assignmen
 
 ---
 
-## Live Links & Public Document Upload Portal
+## GitHub Deployment & Upload Links
 
-Once deployed (see [One-Click Cloud Deployment](#one-click-cloud-deployment) below), the application exposes two primary URLs on a single domain:
+Everything is hosted and automated directly on GitHub via [deploy.yml](.github/workflows/deploy.yml):
 
-| Route | Purpose |
-| --- | --- |
-| `https://<your-deployed-url>/` | **Teacher Similarity Detector** — View uploaded documents, run pairwise similarity analysis, inspect side-by-side highlighted passages, and download PDF reports. |
-| `https://<your-deployed-url>/submit` | **Public Document Upload Link** — Share this URL with students or reviewers so anyone can drag-and-drop and upload `.pdf`, `.docx`, or `.txt` documents directly into the system. |
+| Target | URL / Command | Notes |
+| --- | --- | --- |
+| **GitHub Pages (Frontend UI)** | `https://amitoj0024.github.io/Assignment-Similarity-Detector/` | Static React UI built & deployed automatically by GitHub Actions on every push to `main`. |
+| **GitHub Pages Upload Route** | `https://amitoj0024.github.io/Assignment-Similarity-Detector/submit` | Shareable document upload view (requires a connected backend URL via `VITE_API_BASE_URL` for live uploads). |
+| **GitHub Codespaces (Full Stack)** | [Open in GitHub Codespaces](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector) | Runs the complete Python + Flask + SQLite + `/submit` server directly inside GitHub with a forwarded public HTTPS URL (`https://<codespace>-5001.app.github.dev/submit`). |
+| **GitHub Container Registry** | `docker pull ghcr.io/amitoj0024/assignment-similarity-detector:latest` | Full-stack Docker image built and published on GitHub (`ghcr.io`). |
 
-Teachers can also click **Share upload link** in the top navigation bar to copy the `/submit` URL to their clipboard in one click.
+> **Important Note on GitHub Pages:** GitHub Pages serves static HTML/CSS/JS only and cannot execute Python, Flask, SQLite, PyMuPDF, or NLTK on its own. To run live file uploads and similarity analysis directly on GitHub, launch **GitHub Codespaces** (port `5001` auto-forwards `/submit` and `/`) or set the repository variable `VITE_API_BASE_URL` in **Settings → Secrets and variables → Actions → Variables** to your running Flask backend URL.
 
 ---
 
@@ -39,8 +42,7 @@ Teachers can also click **Share upload link** in the top navigation bar to copy 
 | **Frontend** | React 19, Vite 6, Axios, Tailwind CSS v4, React Router DOM, Lucide React, Recharts |
 | **Backend** | Python 3.12+, Flask 3, Flask-CORS, Gunicorn, SQLite |
 | **NLP & Parsing** | Scikit-learn (TF-IDF / Cosine), NLTK (`punkt_tab`, `stopwords`, `wordnet`), PyMuPDF (`fitz`), `python-docx` |
-| **Testing** | Pytest (31 automated unit & integration tests) |
-| **Deployment** | Multi-stage Docker (`Dockerfile`) + Render Blueprint (`render.yaml`) |
+| **Testing & CI/CD** | Pytest (31 automated unit & integration tests), GitHub Actions, GitHub Pages, GHCR, GitHub Codespaces |
 
 ---
 
@@ -48,8 +50,12 @@ Teachers can also click **Share upload link** in the top navigation bar to copy 
 
 ```text
 Assignment-Similarity-Detector/
-├── Dockerfile                    # Multi-stage build (React dist + Flask + NLTK + Gunicorn)
-├── render.yaml                   # 1-click Render Blueprint deployment config
+├── .devcontainer/
+│   └── devcontainer.json         # Full-stack GitHub Codespaces config (Python + Node + port 5001)
+├── .github/
+│   └── workflows/
+│       └── deploy.yml            # GitHub Actions: pytest CI -> GitHub Pages + GHCR Docker image
+├── Dockerfile                    # Multi-stage image (React dist + Flask + NLTK + Gunicorn)
 ├── README.md
 ├── backend/
 │   ├── app.py                    # Flask app factory, API blueprints, & SPA static serving
@@ -81,7 +87,7 @@ Assignment-Similarity-Detector/
 │       ├── test_reader.py
 │       └── test_similarity.py
 └── frontend/
-    ├── vite.config.js            # Proxies /api to http://127.0.0.1:5001 in dev
+    ├── vite.config.js            # Dynamic VITE_BASE_PATH + /api dev proxy
     ├── package.json
     └── src/
         ├── App.jsx               # Main teacher detector & route handling
@@ -93,30 +99,14 @@ Assignment-Similarity-Detector/
 
 ---
 
-## One-Click Cloud Deployment
+## Enabling GitHub Pages in Your Repository
 
-This repository includes both `Dockerfile` and `render.yaml`, which build the React frontend and serve the entire full-stack application (UI + `/submit` public upload link + `/api/*`) from a single public HTTPS URL.
-
-### Deploy on Render (Free Tier)
-
-1. Push your latest commits to GitHub (`https://github.com/amitoj0024/Assignment-Similarity-Detector`).
-2. Click the button below (or open the link):
-
-   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/amitoj0024/Assignment-Similarity-Detector)
-
-3. Sign in to Render, confirm the Blueprint from `render.yaml`, and click **Apply**.
-4. Once live (e.g., `https://assignment-similarity-detector.onrender.com`), share:
-   - **Upload Link for Anyone:** `https://assignment-similarity-detector.onrender.com/submit`
-   - **Teacher Detector:** `https://assignment-similarity-detector.onrender.com/`
-
-### Deploy with Docker (Any Cloud / VPS)
-
-```bash
-docker build -t assignment-similarity-detector .
-docker run -p 5001:5001 -e SECRET_KEY="change-me-to-a-long-random-secret" assignment-similarity-detector
-```
-
-Open `http://localhost:5001/` (Detector) or `http://localhost:5001/submit` (Public Upload).
+1. Open **Settings → Pages** in `https://github.com/amitoj0024/Assignment-Similarity-Detector`.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Wait for the **CI & Deploy to GitHub** workflow in the **Actions** tab to finish.
+4. Your site is live at:
+   - `https://amitoj0024.github.io/Assignment-Similarity-Detector/`
+   - `https://amitoj0024.github.io/Assignment-Similarity-Detector/submit`
 
 ---
 

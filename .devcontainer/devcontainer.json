@@ -1,0 +1,19 @@
+{
+  "name": "Assignment Similarity Detector",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+  "forwardPorts": [5001],
+  "portsAttributes": {
+    "5001": {
+      "label": "Similix App & Public Upload (/submit)",
+      "onAutoForward": "openBrowser",
+      "visibility": "public"
+    }
+  },
+  "postCreateCommand": "pip install -r backend/requirements.txt && python -m nltk.downloader -d backend/nltk_data punkt_tab stopwords wordnet && npm --prefix frontend ci && npm --prefix frontend run build",
+  "postStartCommand": "python backend/app.py"
+}

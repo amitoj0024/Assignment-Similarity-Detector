@@ -26,8 +26,11 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
 
   const fileInputRef = useRef(null);
 
+  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
   const shareUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/submit` : '/submit';
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${basePath}/submit`
+      : '/submit';
 
   const addFiles = (incoming) => {
     setErrorMessage('');
@@ -122,7 +125,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
       <header className="navbar">
         <div className="navbar-inner">
           <a
-            href="/"
+            href={`${basePath}/`}
             className="brand"
             onClick={(e) => {
               e.preventDefault();
@@ -133,7 +136,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
           </a>
           <nav className="nav-links" aria-label="Primary navigation">
             <a
-              href="/"
+              href={`${basePath}/`}
               onClick={(e) => {
                 e.preventDefault();
                 onOpenDashboard();

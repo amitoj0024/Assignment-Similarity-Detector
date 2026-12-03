@@ -149,23 +149,35 @@ export default function App() {
   const [infoMessage, setInfoMessage] = useState('');
   const [backendStatus, setBackendStatus] = useState('checking');
   const [copiedUploadLink, setCopiedUploadLink] = useState(false);
+  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+  const stripBase = (pathname) => {
+    if (basePath && pathname.startsWith(basePath)) {
+      const stripped = pathname.slice(basePath.length);
+      return stripped || '/';
+    }
+    return pathname || '/';
+  };
+
   const [currentPath, setCurrentPath] = useState(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/'
+    typeof window !== 'undefined' ? stripBase(window.location.pathname) : '/'
   );
 
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    const onPopState = () => setCurrentPath(window.location.pathname);
+    const onPopState = () => setCurrentPath(stripBase(window.location.pathname));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigateTo = (path) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+  const navigateTo = (routePath) => {
+    const normalized = routePath.startsWith('/') ? routePath : `/${routePath}`;
+    const fullUrl = `${basePath}${normalized}` || '/';
+    if (typeof window !== 'undefined' && window.location.pathname !== fullUrl) {
+      window.history.pushState({}, '', fullUrl);
     }
-    setCurrentPath(path);
+    setCurrentPath(normalized);
   };
 
   const isPublicUploadRoute =
@@ -568,7 +580,7 @@ export default function App() {
       : 'badge-low';
 
   const handleCopyUploadLink = async () => {
-    const url = `${window.location.origin}/submit`;
+    const url = `${window.location.origin}${basePath}/submit`;
     try {
       await navigator.clipboard.writeText(url);
       setCopiedUploadLink(true);
@@ -599,7 +611,7 @@ export default function App() {
             <a href="#detector">Detector</a>
             <a href="#how-it-works">How it works</a>
             <a
-              href="/submit"
+              href={`${basePath}/submit`}
               onClick={(e) => {
                 e.preventDefault();
                 navigateTo('/submit');
