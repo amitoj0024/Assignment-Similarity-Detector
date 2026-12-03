@@ -46,10 +46,23 @@ class PreprocessedDocument:
     word_count: int
 
 
+_FALLBACK_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
+        "he", "in", "is", "it", "its", "of", "on", "that", "the", "to", "was",
+        "were", "will", "with", "this", "these", "those", "or", "but", "not",
+        "they", "their", "them", "we", "our", "you", "your", "i", "my", "me",
+    }
+)
+
+
 @lru_cache(maxsize=1)
 def _get_english_stopwords() -> frozenset[str]:
-    """Load and cache the NLTK English stopword set."""
-    return frozenset(stopwords.words("english"))
+    """Load and cache the NLTK English stopword set, with built-in fallback."""
+    try:
+        return frozenset(stopwords.words("english"))
+    except LookupError:
+        return _FALLBACK_STOPWORDS
 
 
 @lru_cache(maxsize=1)
@@ -102,9 +115,12 @@ def preprocess_text(
             word_count=0,
         )
 
-    raw_tokens = [
-        tok for tok in word_tokenize(cleaned_basic) if tok.isalnum()
-    ]
+    try:
+        raw_tokens = [
+            tok for tok in word_tokenize(cleaned_basic) if tok.isalnum()
+        ]
+    except LookupError:
+        raw_tokens = _WORD_RE.findall(cleaned_basic)
     if not raw_tokens:
         return PreprocessedDocument(
             original_text=original,
@@ -123,7 +139,10 @@ def preprocess_text(
 
     if lemmatize:
         lemmatizer = _get_lemmatizer()
-        tokens = [lemmatizer.lemmatize(tok) for tok in tokens]
+        try:
+            tokens = [lemmatizer.lemmatize(tok) for tok in tokens]
+        except LookupError:
+            pass
 
     return PreprocessedDocument(
         original_text=original,

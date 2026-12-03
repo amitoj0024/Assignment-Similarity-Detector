@@ -36,12 +36,16 @@ def split_into_paragraphs(text: str | None) -> list[str]:
 
 
 def split_into_sentences(text: str | None) -> list[str]:
-    """Split text into clean original sentences using NLTK Punkt tokenizer."""
+    """Split text into clean original sentences using NLTK Punkt tokenizer (with regex fallback)."""
     if not text or not text.strip():
         return []
     sentences: list[str] = []
     for paragraph in split_into_paragraphs(text):
-        for sent in sent_tokenize(paragraph):
+        try:
+            parts = sent_tokenize(paragraph)
+        except LookupError:
+            parts = re.split(r"(?<=[.!?])\s+", paragraph)
+        for sent in parts:
             cleaned = sent.strip()
             if cleaned:
                 sentences.append(cleaned)

@@ -33,19 +33,22 @@ class Config:
     SESSION_COOKIE_HTTPONLY: bool = True
     SESSION_COOKIE_SAMESITE: str = "Lax"
 
-    # Storage paths
+    # Storage paths (use writable /tmp on serverless platforms like Vercel)
+    _IS_SERVERLESS: bool = bool(os.environ.get("VERCEL"))
+    _RUNTIME_BASE: Path = Path("/tmp/similix") if _IS_SERVERLESS else BASE_DIR
+
     UPLOAD_FOLDER: str = str(
-        Path(os.environ.get("UPLOAD_FOLDER", BASE_DIR / "uploads")).resolve()
+        Path(os.environ.get("UPLOAD_FOLDER", _RUNTIME_BASE / "uploads")).resolve()
     )
     DATABASE_PATH: str = str(
         Path(
             os.environ.get(
-                "DATABASE_PATH", BASE_DIR / "database" / "assignments.db"
+                "DATABASE_PATH", _RUNTIME_BASE / "database" / "assignments.db"
             )
         ).resolve()
     )
     NLTK_DATA_DIR: str = str(
-        Path(os.environ.get("NLTK_DATA_DIR", BASE_DIR / "nltk_data")).resolve()
+        Path(os.environ.get("NLTK_DATA_DIR", _RUNTIME_BASE / "nltk_data")).resolve()
     )
 
     # File upload restrictions
