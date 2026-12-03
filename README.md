@@ -2,6 +2,7 @@
 
 [![CI & Deploy to GitHub](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml/badge.svg)](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/amitoj0024/Assignment-Similarity-Detector)
 
 A full-stack web application designed for educators to collect student assignments (`.pdf`, `.docx`, `.txt`), detect textual similarity across every unique submission pair, inspect side-by-side highlighted matching passages, and export downloadable PDF similarity reports.
 
