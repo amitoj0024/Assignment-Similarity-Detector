@@ -137,7 +137,13 @@ def extract_text_from_pdf(file_path: str | Path) -> str:
     path = Path(file_path)
     try:
         with pymupdf.open(path) as document:
+            if document.is_encrypted:
+                raise FileExtractionError(
+                    f"PDF file '{path.name}' is password-protected or encrypted and cannot be read."
+                )
             pages_text = [page.get_text("text") for page in document]
+    except FileExtractionError:
+        raise
     except Exception as exc:
         raise FileExtractionError(
             f"Failed to read PDF file '{path.name}': file may be corrupted or encrypted."

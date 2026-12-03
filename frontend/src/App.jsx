@@ -1,12 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import PublicUploadPage from './components/PublicUploadPage';
 import {
   analyzeAssignments,
   checkBackendHealth,
   clearAllLogs,
+  deleteAssignment,
+  downloadComparisonReportPdf,
+  downloadSummaryReportPdf,
+  fetchAllResults,
+  fetchAssignments,
   fetchComparisonReport,
+  fetchSettings,
   uploadAssignmentFiles,
   uploadPastedAssignments,
-} from './api';
+} from './services/api';
 import { SAMPLE_ASSIGNMENTS } from './sampleData';
 
 function countWords(text) {
@@ -136,17 +143,91 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [backendSettings, setBackendSettings] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [backendStatus, setBackendStatus] = useState('checking');
+  const [copiedUploadLink, setCopiedUploadLink] = useState(false);
+  const [currentPath, setCurrentPath] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
 
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    checkBackendHealth()
-      .then(() => setBackendStatus('online'))
-      .catch(() => setBackendStatus('offline'));
+    const onPopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  const navigateTo = (path) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentPath(path);
+  };
+
+  const isPublicUploadRoute =
+    currentPath === '/submit' || currentPath === '/upload';
+
+  // Check backend health and hydrate persisted assignments, results, and settings from SQLite.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function hydrateFromBackend() {
+      try {
+        await checkBackendHealth();
+        if (cancelled) return;
+        setBackendStatus('online');
+
+        const [assignmentsResp, resultsResp, settingsResp] = await Promise.all([
+          fetchAssignments().catch(() => null),
+          fetchAllResults().catch(() => null),
+          fetchSettings().catch(() => null),
+        ]);
+
+        if (cancelled) return;
+
+        if (settingsResp?.settings) {
+          setBackendSettings(settingsResp.settings);
+        }
+
+        const storedAssignments = assignmentsResp?.assignments || [];
+        if (storedAssignments.length > 0) {
+          const hydrated = renumberStudentLabels(
+            storedAssignments.map((record, idx) => ({
+              localId: `db-${record.id}-${idx}`,
+              label: '',
+              customLabel: false,
+              filename: record.filename,
+              originalFilename: record.filename,
+              text: record.extracted_text || '',
+              backendId: record.id,
+              dirty: false,
+            }))
+          );
+          setSubmissions(hydrated);
+          setActiveLocalId(hydrated[0].localId);
+        }
+
+        const storedResults = resultsResp?.results || [];
+        if (storedResults.length > 0) {
+          setResults(storedResults);
+          setSelectedResultId(storedResults[0].id);
+        }
+      } catch {
+        if (!cancelled) {
+          setBackendStatus('offline');
+        }
+      }
+    }
+
+    hydrateFromBackend();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentPath]);
 
   const activeSubmission = useMemo(
     () => submissions.find((s) => s.localId === activeLocalId) || submissions[0],
@@ -237,9 +318,24 @@ export default function App() {
     setActiveLocalId(newId);
   };
 
-  const handleRemoveTab = (e, targetLocalId) => {
+  const handleRemoveTab = async (e, targetLocalId) => {
     e.stopPropagation();
     if (submissions.length <= 1) return;
+
+    const target = submissions.find((s) => s.localId === targetLocalId);
+    if (target?.backendId) {
+      try {
+        await deleteAssignment(target.backendId);
+        const refreshed = await fetchAllResults().catch(() => null);
+        if (refreshed?.results) {
+          setResults(refreshed.results);
+          setSelectedResultId(refreshed.results[0]?.id ?? null);
+        }
+      } catch (err) {
+        setErrorMessage(err.message || 'Could not delete assignment from backend.');
+      }
+    }
+
     const remaining = renumberStudentLabels(
       submissions.filter((s) => s.localId !== targetLocalId)
     );
@@ -346,8 +442,10 @@ export default function App() {
 
       const ids = syncedList.map((item) => item.backendId).filter(Boolean);
       const analysisResp = await analyzeAssignments(ids, {
-        minWords: 12,
-        passageThreshold: 0.55,
+        minWords: backendSettings?.min_words ?? 12,
+        passageThreshold: backendSettings?.passage_threshold ?? 0.55,
+        highThreshold: backendSettings?.high_threshold,
+        mediumThreshold: backendSettings?.medium_threshold,
       });
 
       const ranked = analysisResp.results || [];
@@ -437,12 +535,57 @@ export default function App() {
 
   const reportToShow = detailedReport || selectedResult;
 
+  const handleDownloadComparisonPdf = async () => {
+    if (!reportToShow?.id) return;
+    setErrorMessage('');
+    setIsDownloadingPdf(true);
+    try {
+      await downloadComparisonReportPdf(reportToShow.id);
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to download PDF report.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadSummaryPdf = async () => {
+    setErrorMessage('');
+    setIsDownloadingPdf(true);
+    try {
+      await downloadSummaryReportPdf();
+    } catch (err) {
+      setErrorMessage(err.message || 'Failed to download summary PDF.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   const badgeClass =
     reportToShow?.similarity_category === 'High'
       ? 'badge-high'
       : reportToShow?.similarity_category === 'Medium'
       ? 'badge-medium'
       : 'badge-low';
+
+  const handleCopyUploadLink = async () => {
+    const url = `${window.location.origin}/submit`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUploadLink(true);
+      setTimeout(() => setCopiedUploadLink(false), 2500);
+    } catch {
+      setInfoMessage(`Share this link so anyone can upload documents: ${url}`);
+    }
+  };
+
+  if (isPublicUploadRoute) {
+    return (
+      <PublicUploadPage
+        backendStatus={backendStatus}
+        onOpenDashboard={() => navigateTo('/')}
+      />
+    );
+  }
 
   return (
     <div>
@@ -455,6 +598,24 @@ export default function App() {
           <nav className="nav-links" aria-label="Primary navigation">
             <a href="#detector">Detector</a>
             <a href="#how-it-works">How it works</a>
+            <a
+              href="/submit"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/submit');
+              }}
+            >
+              Public Upload
+            </a>
+            <button
+              type="button"
+              className="btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '0.82rem' }}
+              onClick={handleCopyUploadLink}
+              title="Copy shareable link where anyone can upload their document"
+            >
+              {copiedUploadLink ? 'Upload link copied!' : 'Share upload link'}
+            </button>
             <span
               className={`status-dot ${backendStatus}`}
               title={`Backend API is ${backendStatus}`}
@@ -630,6 +791,17 @@ export default function App() {
                     TF-IDF: {reportToShow.tfidf_percentage}% · N-gram:{' '}
                     {reportToShow.ngram_percentage}%
                   </p>
+                  {reportToShow.id && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ marginTop: 10 }}
+                      onClick={handleDownloadComparisonPdf}
+                      disabled={isDownloadingPdf}
+                    >
+                      {isDownloadingPdf ? 'Generating PDF...' : 'Download PDF report'}
+                    </button>
+                  )}
                 </>
               ) : (
                 <p className="report-empty-hint">
@@ -656,6 +828,14 @@ export default function App() {
                   <span className="disclaimer-inline">
                     Indicators for teacher review — not definitive proof of plagiarism.
                   </span>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={handleDownloadSummaryPdf}
+                    disabled={isDownloadingPdf}
+                  >
+                    {isDownloadingPdf ? 'Generating...' : 'Summary PDF'}
+                  </button>
                   <button
                     type="button"
                     className="btn-danger-outline btn-sm"

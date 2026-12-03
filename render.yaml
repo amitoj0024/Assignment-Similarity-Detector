@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: assignment-similarity-detector
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SIMILARITY_HIGH_THRESHOLD
+        value: "75.0"
+      - key: SIMILARITY_MEDIUM_THRESHOLD
+        value: "40.0"
+      - key: PASSAGE_SIMILARITY_THRESHOLD
+        value: "0.60"

@@ -30,6 +30,8 @@ class Config:
     # Falls back to a runtime-generated random key in local dev if unset.
     SECRET_KEY: str = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
     DEBUG: bool = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+    SESSION_COOKIE_HTTPONLY: bool = True
+    SESSION_COOKIE_SAMESITE: str = "Lax"
 
     # Storage paths
     UPLOAD_FOLDER: str = str(

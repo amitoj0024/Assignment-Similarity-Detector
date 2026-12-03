@@ -74,9 +74,10 @@ def compute_matching_segments(
     if not text_a or not text_b:
         return {"passage_a_highlights": [], "passage_b_highlights": []}
 
-    # Match on lowercased copies of equal length so indices map 1:1 to original text.
-    lower_a = text_a.lower()
-    lower_b = text_b.lower()
+    # Build character-level lowercase lists of identical length to original text
+    # so SequenceMatcher indices always map 1:1 even for multi-char Unicode lowercase expansions.
+    lower_a = [ch.lower() for ch in text_a]
+    lower_b = [ch.lower() for ch in text_b]
     matcher = difflib.SequenceMatcher(None, lower_a, lower_b, autojunk=False)
 
     highlights_a: list[dict[str, Any]] = []
@@ -160,19 +161,27 @@ def find_document_highlight_spans(
                 spans_a.append((words_a[idx][1], words_a[idx + effective_n - 1][2]))
                 spans_b.extend(grams_b[key])
 
-    # Also highlight sentences flagged by passage-level SequenceMatcher.
+    # Also highlight all occurrences of sentences flagged by passage-level SequenceMatcher.
     if matched_passages:
         for item in matched_passages:
             pa = item.get("passage_a", "")
             pb = item.get("passage_b", "")
             if pa:
-                pos_a = text_a.find(pa)
-                if pos_a != -1:
+                start_a = 0
+                while True:
+                    pos_a = text_a.find(pa, start_a)
+                    if pos_a == -1:
+                        break
                     spans_a.append((pos_a, pos_a + len(pa)))
+                    start_a = pos_a + len(pa)
             if pb:
-                pos_b = text_b.find(pb)
-                if pos_b != -1:
+                start_b = 0
+                while True:
+                    pos_b = text_b.find(pb, start_b)
+                    if pos_b == -1:
+                        break
                     spans_b.append((pos_b, pos_b + len(pb)))
+                    start_b = pos_b + len(pb)
 
     merged_a = [
         {"start": s, "end": e, "text": text_a[s:e]}

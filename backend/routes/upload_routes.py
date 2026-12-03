@@ -8,6 +8,8 @@ from flask import Blueprint, current_app, jsonify, request, session
 
 from database.db import (
     clear_all_assignments_and_results,
+    get_assignment_by_id,
+    get_connection,
     get_user_by_id,
     insert_assignment,
     list_assignments,
@@ -59,9 +61,15 @@ def upload_assignments():
 
     # Mode 1: Multipart file upload (PDF, DOCX, TXT)
     if request.files:
-        uploaded_files = request.files.getlist("files")
+        uploaded_files = (
+            request.files.getlist("files")
+            or request.files.getlist("files[]")
+            or request.files.getlist("file")
+        )
         if not uploaded_files:
-            uploaded_files = request.files.getlist("file")
+            uploaded_files = [
+                f for key in request.files for f in request.files.getlist(key)
+            ]
 
         # Filter out empty browser file input placeholders
         uploaded_files = [f for f in uploaded_files if f and f.filename]
@@ -132,7 +140,18 @@ def upload_assignments():
 
     # Mode 2: JSON pasted submissions (used when teachers paste text directly in the UI)
     if request.is_json:
-        payload = request.get_json(silent=True) or {}
+        raw_payload = request.get_json(silent=True)
+        if not isinstance(raw_payload, dict):
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Request body must be a JSON object with an 'assignments' list.",
+                    }
+                ),
+                400,
+            )
+        payload = raw_payload
         items = payload.get("assignments")
         if not isinstance(items, list) or not items:
             return (
@@ -237,6 +256,44 @@ def get_all_assignments():
                 "success": True,
                 "count": len(records),
                 "assignments": records,
+            }
+        ),
+        200,
+    )
+
+
+@upload_bp.route("/api/assignments/<int:assignment_id>", methods=["DELETE"])
+def delete_single_assignment(assignment_id: int):
+    """Delete a single uploaded assignment and remove its stored file if present."""
+    _, auth_error = _check_teacher_permission()
+    if auth_error is not None:
+        return auth_error
+
+    db_path = current_app.config["DATABASE_PATH"]
+    record = get_assignment_by_id(assignment_id, db_path=db_path)
+    if record is None:
+        return (
+            jsonify({"success": False, "error": f"Assignment {assignment_id} not found."}),
+            404,
+        )
+
+    with get_connection(db_path) as conn:
+        conn.execute("DELETE FROM assignments WHERE id = ?", (assignment_id,))
+        conn.commit()
+
+    stored_name = record.get("stored_filename")
+    if stored_name:
+        upload_folder = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+        candidate = (upload_folder / Path(stored_name).name).resolve()
+        if candidate.parent == upload_folder and candidate.is_file():
+            candidate.unlink(missing_ok=True)
+
+    return (
+        jsonify(
+            {
+                "success": True,
+                "message": f"Deleted assignment '{record['filename']}' successfully.",
+                "deleted_id": assignment_id,
             }
         ),
         200,

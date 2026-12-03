@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from flask import Blueprint, current_app, jsonify, request, session
 
 from database.db import (
@@ -47,12 +49,18 @@ def analyze_assignments():
         return auth_error
 
     db_path = current_app.config["DATABASE_PATH"]
-    payload = request.get_json(silent=True) or {}
+    raw_payload = request.get_json(silent=True)
+    if raw_payload is not None and not isinstance(raw_payload, dict):
+        return (
+            jsonify({"success": False, "error": "Request body must be a JSON object."}),
+            400,
+        )
+    payload = raw_payload or {}
 
     assignment_ids = payload.get("assignment_ids")
     if assignment_ids is not None:
         if not isinstance(assignment_ids, list) or not all(
-            isinstance(aid, int) for aid in assignment_ids
+            isinstance(aid, int) and not isinstance(aid, bool) for aid in assignment_ids
         ):
             return (
                 jsonify(
@@ -63,7 +71,8 @@ def analyze_assignments():
                 ),
                 400,
             )
-        assignments = get_assignments_by_ids(assignment_ids, db_path=db_path)
+        unique_ids = list(dict.fromkeys(assignment_ids))
+        assignments = get_assignments_by_ids(unique_ids, db_path=db_path)
     else:
         assignments = list_assignments(db_path=db_path)
 
@@ -79,38 +88,79 @@ def analyze_assignments():
         )
 
     # Read optional analysis tuning parameters safely with config defaults.
-    try:
-        min_words = int(payload.get("min_words", 0))
-        if min_words < 0:
-            raise ValueError
-    except (TypeError, ValueError):
+    raw_min_words = payload.get("min_words")
+    if raw_min_words is None:
+        min_words = 0
+    else:
+        if isinstance(raw_min_words, bool):
+            return (
+                jsonify({"success": False, "error": "'min_words' must be a non-negative integer."}),
+                400,
+            )
+        try:
+            min_words = int(raw_min_words)
+            if min_words < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return (
+                jsonify({"success": False, "error": "'min_words' must be a non-negative integer."}),
+                400,
+            )
+
+    raw_passage = payload.get("passage_threshold")
+    raw_high = payload.get("high_threshold")
+    raw_medium = payload.get("medium_threshold")
+
+    if any(isinstance(v, bool) for v in (raw_passage, raw_high, raw_medium)):
         return (
-            jsonify({"success": False, "error": "'min_words' must be a non-negative integer."}),
+            jsonify({"success": False, "error": "Threshold parameters must be valid numbers."}),
             400,
         )
 
     try:
         passage_threshold = float(
-            payload.get(
-                "passage_threshold",
-                current_app.config["PASSAGE_SIMILARITY_THRESHOLD"],
-            )
+            current_app.config["PASSAGE_SIMILARITY_THRESHOLD"]
+            if raw_passage is None
+            else raw_passage
         )
         high_threshold = float(
-            payload.get(
-                "high_threshold",
-                current_app.config["SIMILARITY_HIGH_THRESHOLD"],
-            )
+            current_app.config["SIMILARITY_HIGH_THRESHOLD"]
+            if raw_high is None
+            else raw_high
         )
         medium_threshold = float(
-            payload.get(
-                "medium_threshold",
-                current_app.config["SIMILARITY_MEDIUM_THRESHOLD"],
-            )
+            current_app.config["SIMILARITY_MEDIUM_THRESHOLD"]
+            if raw_medium is None
+            else raw_medium
         )
     except (TypeError, ValueError):
         return (
             jsonify({"success": False, "error": "Threshold parameters must be valid numbers."}),
+            400,
+        )
+
+    if not all(math.isfinite(v) for v in (passage_threshold, high_threshold, medium_threshold)):
+        return (
+            jsonify({"success": False, "error": "Threshold parameters must be finite numbers."}),
+            400,
+        )
+
+    if not (0.0 <= passage_threshold <= 1.0):
+        return (
+            jsonify(
+                {"success": False, "error": "'passage_threshold' must be between 0.0 and 1.0."}
+            ),
+            400,
+        )
+
+    if not (0.0 <= medium_threshold < high_threshold <= 100.0):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "'medium_threshold' must be between 0 and 'high_threshold' (max 100).",
+                }
+            ),
             400,
         )
 
