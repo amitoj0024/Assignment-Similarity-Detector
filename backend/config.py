@@ -60,10 +60,10 @@ class Config:
         os.environ.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024)  # 25 MB total request
     )
 
-    # CORS settings for React + Vite frontend and GitHub Pages
+    # CORS settings for React + Vite frontend, Vercel frontend, and GitHub Pages
     CORS_ALLOWED_ORIGINS: list[str] = _parse_csv_env(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,https://amitoj0024.github.io",
+        "http://localhost:5173,http://127.0.0.1:5173,https://amitoj0024.github.io,https://assignment-similarity-detector-p1p7.vercel.app",
     )
 
     # Configurable similarity classification thresholds (percentages 0-100).

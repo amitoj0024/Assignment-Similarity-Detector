@@ -10,18 +10,16 @@ A full-stack web application designed for educators to collect student assignmen
 
 ---
 
-## GitHub Deployment & Upload Links
+## Live Links & Public Document Upload Portal
 
-Everything is hosted and automated directly on GitHub via [deploy.yml](.github/workflows/deploy.yml):
-
-| Target | URL / Command | Notes |
+| Target | Live URL | Notes |
 | --- | --- | --- |
-| **GitHub Pages (Frontend UI)** | `https://amitoj0024.github.io/Assignment-Similarity-Detector/` | Static React UI built & deployed automatically by GitHub Actions on every push to `main`. |
-| **GitHub Pages Upload Route** | `https://amitoj0024.github.io/Assignment-Similarity-Detector/submit` | Shareable document upload view (requires a connected backend URL via `VITE_API_BASE_URL` for live uploads). |
-| **GitHub Codespaces (Full Stack)** | [Open in GitHub Codespaces](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector) | Runs the complete Python + Flask + SQLite + `/submit` server directly inside GitHub with a forwarded public HTTPS URL (`https://<codespace>-5001.app.github.dev/submit`). |
-| **GitHub Container Registry** | `docker pull ghcr.io/amitoj0024/assignment-similarity-detector:latest` | Full-stack Docker image built and published on GitHub (`ghcr.io`). |
-
-> **Important Note on GitHub Pages:** GitHub Pages serves static HTML/CSS/JS only and cannot execute Python, Flask, SQLite, PyMuPDF, or NLTK on its own. To run live file uploads and similarity analysis directly on GitHub, launch **GitHub Codespaces** (port `5001` auto-forwards `/submit` and `/`) or set the repository variable `VITE_API_BASE_URL` in **Settings → Secrets and variables → Actions → Variables** to your running Flask backend URL.
+| **Live Web App (Vercel)** | https://assignment-similarity-detector-p1p7.vercel.app/ | Teacher Similarity Detector connected to the live Flask API. |
+| **Public Document Upload Link** | https://assignment-similarity-detector-p1p7.vercel.app/submit | Share this link so anyone can upload `.pdf`, `.docx`, or `.txt` documents. |
+| **GitHub Pages Mirror** | https://amitoj0024.github.io/Assignment-Similarity-Detector/ | Static frontend deployed via GitHub Actions, connected to the live backend API. |
+| **Backend REST API (Vercel)** | https://assignment-similarity-detector-2zcf.vercel.app/api/health | Live Python + Flask + NLP similarity backend. |
+| **GitHub Codespaces (Full Stack)** | [Open in GitHub Codespaces](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector) | Run full local dev stack inside GitHub. |
+| **GitHub Container Registry** | `docker pull ghcr.io/amitoj0024/assignment-similarity-detector:latest` | Full-stack Docker image published on GitHub (`ghcr.io`). |
 
 ---
 

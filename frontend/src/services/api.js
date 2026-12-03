@@ -8,7 +8,11 @@
 
 import axios from 'axios';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const DEFAULT_PROD_API_BASE = 'https://assignment-similarity-detector-2zcf.vercel.app';
+const API_BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? DEFAULT_PROD_API_BASE : '')
+).replace(/\/$/, '');
 
 const apiClient = axios.create({
   baseURL: API_BASE,
@@ -39,7 +43,11 @@ async function extractErrorMessage(error) {
       return data.error;
     }
     if (typeof data === 'string' && data.trim()) {
-      return data;
+      const trimmed = data.trim();
+      if (trimmed.startsWith('<')) {
+        return `Backend API error (HTTP ${error.response.status}). Check that the backend server is reachable.`;
+      }
+      return trimmed;
     }
     return `Request failed with status ${error.response.status}.`;
   }
