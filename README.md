@@ -1,5 +1,9 @@
 # Assignment Similarity Detector (Similix)
 
+**Live Website:** https://assignment-similarity-detector-p1p7.vercel.app/  
+**Public Document Upload Link:** https://assignment-similarity-detector-p1p7.vercel.app/submit  
+**GitHub Pages Mirror:** https://amitoj0024.github.io/Assignment-Similarity-Detector/
+
 [![CI & Deploy to GitHub](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml/badge.svg)](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/amitoj0024/Assignment-Similarity-Detector)
