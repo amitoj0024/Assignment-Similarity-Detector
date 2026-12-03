@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { uploadAssignmentFiles } from '../services/api';
 
 const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt'];
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB per file
 
 function formatBytes(bytes) {
   if (!bytes || bytes < 1024) return `${bytes || 0} B`;
@@ -33,6 +34,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
       : '/submit';
 
   const addFiles = (incoming) => {
+    if (isUploading) return;
     setErrorMessage('');
     const valid = [];
     const rejected = [];
@@ -47,11 +49,17 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
         rejected.push(`${file.name} (empty file)`);
         return;
       }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        rejected.push(`${file.name} (exceeds 5 MB limit)`);
+        return;
+      }
       valid.push(file);
     });
 
     if (rejected.length > 0) {
-      setErrorMessage(`Skipped invalid file(s): ${rejected.join(', ')}. Allowed: PDF, DOCX, TXT.`);
+      setErrorMessage(
+        `Skipped invalid file(s): ${rejected.join(', ')}. Allowed: PDF, DOCX, TXT up to 5 MB each.`
+      );
     }
 
     if (valid.length > 0) {
@@ -62,6 +70,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
   const handleDrop = (event) => {
     event.preventDefault();
     setIsDragging(false);
+    if (isUploading) return;
     addFiles(event.dataTransfer.files);
   };
 
@@ -201,15 +210,19 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
-                  setIsDragging(true);
+                  if (!isUploading) setIsDragging(true);
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  if (!isUploading) fileInputRef.current?.click();
+                }}
                 role="button"
-                tabIndex={0}
+                tabIndex={isUploading ? -1 : 0}
+                aria-disabled={isUploading}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (!isUploading && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
                     fileInputRef.current?.click();
                   }
                 }}
@@ -219,7 +232,8 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
                   borderRadius: 12,
                   padding: '32px 20px',
                   textAlign: 'center',
-                  cursor: 'pointer',
+                  cursor: isUploading ? 'not-allowed' : 'pointer',
+                  opacity: isUploading ? 0.65 : 1,
                   transition: 'all 0.15s ease',
                   marginBottom: 16,
                 }}

@@ -16,9 +16,25 @@ const apiClient = axios.create({
   timeout: 60000,
 });
 
-function extractErrorMessage(error) {
+async function extractErrorMessage(error) {
   if (error?.response?.data) {
     const data = error.response.data;
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+      try {
+        const text = await data.text();
+        if (text.trim()) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed?.error) return parsed.error;
+          } catch {
+            return text.trim();
+          }
+        }
+      } catch {
+        // Fall through to status message
+      }
+      return `Request failed with status ${error.response.status}.`;
+    }
     if (typeof data === 'object' && data.error) {
       return data.error;
     }
@@ -43,7 +59,7 @@ apiClient.interceptors.response.use(
     }
     return response;
   },
-  (error) => Promise.reject(new Error(extractErrorMessage(error)))
+  async (error) => Promise.reject(new Error(await extractErrorMessage(error)))
 );
 
 function triggerBlobDownload(blobData, filename) {

@@ -264,6 +264,12 @@ export default function App() {
     [results, selectedResultId]
   );
 
+  const selectedResultRef = useRef(selectedResult);
+  selectedResultRef.current = selectedResult;
+
+  const effectiveMinWords =
+    backendSettings?.min_words > 0 ? backendSettings.min_words : 12;
+
   // Fetch detailed report from GET /api/report/<id> whenever teacher selects a pair.
   useEffect(() => {
     if (!selectedResultId) {
@@ -272,6 +278,7 @@ export default function App() {
     }
 
     let cancelled = false;
+    setDetailedReport(null);
     setIsLoadingReport(true);
     fetchComparisonReport(selectedResultId)
       .then((data) => {
@@ -281,8 +288,8 @@ export default function App() {
       })
       .catch(() => {
         // Fallback to inline analyze payload if report request fails momentarily.
-        if (!cancelled && selectedResult) {
-          setDetailedReport(selectedResult);
+        if (!cancelled && selectedResultRef.current) {
+          setDetailedReport(selectedResultRef.current);
         }
       })
       .finally(() => {
@@ -298,7 +305,7 @@ export default function App() {
     setSubmissions((prev) =>
       prev.map((item) =>
         item.localId === activeSubmission.localId
-          ? { ...item, text: newText, dirty: true, backendId: null }
+          ? { ...item, text: newText, dirty: true }
           : item
       )
     );
@@ -345,16 +352,20 @@ export default function App() {
         }
       } catch (err) {
         setErrorMessage(err.message || 'Could not delete assignment from backend.');
+        return;
       }
     }
 
-    const remaining = renumberStudentLabels(
-      submissions.filter((s) => s.localId !== targetLocalId)
-    );
-    setSubmissions(remaining);
-    if (activeLocalId === targetLocalId) {
-      setActiveLocalId(remaining[0].localId);
-    }
+    setSubmissions((prev) => {
+      if (prev.length <= 1) return prev;
+      const remaining = renumberStudentLabels(
+        prev.filter((s) => s.localId !== targetLocalId)
+      );
+      if (activeLocalId === targetLocalId && remaining.length > 0) {
+        setActiveLocalId(remaining[0].localId);
+      }
+      return remaining;
+    });
   };
 
   /**
@@ -437,24 +448,56 @@ export default function App() {
       });
 
       if (unsyncedPayloads.length > 0) {
+        // Delete previous backend copies for edited assignments so SQLite never accumulates duplicates.
+        const staleIds = unsyncedPayloads
+          .map((item) => item.backendId)
+          .filter(Boolean);
+        if (staleIds.length > 0) {
+          await Promise.all(
+            staleIds.map((oldId) => deleteAssignment(oldId).catch(() => null))
+          );
+        }
+
         const uploadResp = await uploadPastedAssignments(unsyncedPayloads);
-        (uploadResp.assignments || []).forEach((saved, i) => {
-          const targetIndex = unsyncedIndices[i];
-          if (targetIndex !== undefined) {
+        const savedQueue = [...(uploadResp.assignments || [])];
+        const failedNames = new Set(
+          (uploadResp.errors || []).map((e) => String(e.filename || '').toLowerCase())
+        );
+
+        unsyncedIndices.forEach((targetIndex) => {
+          const item = syncedList[targetIndex];
+          if (failedNames.has(String(item.filename || '').toLowerCase())) {
+            syncedList[targetIndex] = { ...item, backendId: null, dirty: true };
+            return;
+          }
+          const matchedIdx = savedQueue.findIndex(
+            (saved) => saved.filename.toLowerCase() === String(item.filename || '').toLowerCase()
+          );
+          const saved =
+            matchedIdx !== -1 ? savedQueue.splice(matchedIdx, 1)[0] : savedQueue.shift();
+          if (saved) {
             syncedList[targetIndex] = {
-              ...syncedList[targetIndex],
+              ...item,
               filename: saved.filename,
               backendId: saved.id,
               dirty: false,
             };
           }
         });
+
         setSubmissions(syncedList);
+
+        if (uploadResp.errors && uploadResp.errors.length > 0) {
+          const failedSummary = uploadResp.errors
+            .map((err) => `${err.filename || 'item'}: ${err.error}`)
+            .join(' | ');
+          setErrorMessage(`Some submissions were skipped — ${failedSummary}`);
+        }
       }
 
       const ids = syncedList.map((item) => item.backendId).filter(Boolean);
       const analysisResp = await analyzeAssignments(ids, {
-        minWords: backendSettings?.min_words ?? 12,
+        minWords: effectiveMinWords,
         passageThreshold: backendSettings?.passage_threshold ?? 0.55,
         highThreshold: backendSettings?.high_threshold,
         mediumThreshold: backendSettings?.medium_threshold,
@@ -472,7 +515,7 @@ export default function App() {
         setSelectedResultId(null);
         setDetailedReport(null);
         setInfoMessage(
-          'At least 2 assignments with 12 or more words are needed to compute similarity scores.'
+          `At least 2 assignments with ${effectiveMinWords} or more words are needed to compute similarity scores.`
         );
       }
     } catch (err) {
@@ -505,9 +548,6 @@ export default function App() {
 
     try {
       await clearAllLogs();
-    } catch (err) {
-      setErrorMessage(err.message || 'Could not clear backend logs.');
-    } finally {
       const freshId1 = `init-${Date.now()}-1`;
       const freshId2 = `init-${Date.now()}-2`;
       setSubmissions([
@@ -541,6 +581,9 @@ export default function App() {
         fileInputRef.current.value = '';
       }
       setInfoMessage('Cleared all uploaded files and similarity logs.');
+    } catch (err) {
+      setErrorMessage(err.message || 'Could not clear backend logs.');
+    } finally {
       setIsClearing(false);
     }
   };
@@ -657,33 +700,46 @@ export default function App() {
                 {submissions.map((item) => {
                   const isActive = item.localId === activeSubmission?.localId;
                   return (
-                    <button
+                    <div
                       key={item.localId}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
                       className={`tab-pill ${isActive ? 'active' : ''}`}
                       title={item.originalFilename ? `${item.label} (${item.originalFilename})` : item.label}
-                      onClick={() => setActiveLocalId(item.localId)}
                     >
-                      <span>{item.label}</span>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveLocalId(item.localId)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'inherit',
+                          font: 'inherit',
+                          padding: 0,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {item.label}
+                      </button>
                       {submissions.length > 1 && (
-                        <span
-                          role="button"
-                          tabIndex={0}
+                        <button
+                          type="button"
                           className="tab-remove"
                           title={`Remove ${item.label}`}
+                          aria-label={`Remove ${item.label}`}
                           onClick={(e) => handleRemoveTab(e, item.localId)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              handleRemoveTab(e, item.localId);
-                            }
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'inherit',
+                            padding: 0,
+                            cursor: 'pointer',
                           }}
                         >
                           ×
-                        </span>
+                        </button>
                       )}
-                    </button>
+                    </div>
                   );
                 })}
                 <button type="button" className="tab-add" onClick={handleAddTab}>
@@ -824,7 +880,7 @@ export default function App() {
 
               {unscored.length > 0 && (
                 <p className="unscored-note">
-                  Not scored (empty or under 12 words):{' '}
+                  Not scored (empty or under {effectiveMinWords} words):{' '}
                   {unscored.map((u) => getStudentDisplayName(u.id, u.filename)).join(', ')}
                 </p>
               )}
