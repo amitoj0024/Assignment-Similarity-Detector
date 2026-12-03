@@ -1,0 +1,83 @@
+"""Centralized configuration for the Assignment Similarity Detector backend.
+
+Reads sensitive and environment-specific settings from environment variables
+(and an optional .env file during local development) so secrets are never
+hardcoded in source control.
+"""
+
+import os
+import secrets
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Resolve backend/ directory regardless of where the app is launched from.
+BASE_DIR = Path(__file__).resolve().parent
+
+# Load variables from backend/.env if the file exists.
+load_dotenv(BASE_DIR / ".env")
+
+
+def _parse_csv_env(var_name: str, default: str) -> list[str]:
+    """Split a comma-separated environment variable into clean non-empty items."""
+    raw = os.environ.get(var_name, default)
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+class Config:
+    """Base application configuration."""
+
+    # Secret key used by Flask for session/token signing.
+    # Falls back to a runtime-generated random key in local dev if unset.
+    SECRET_KEY: str = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+    DEBUG: bool = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+
+    # Storage paths
+    UPLOAD_FOLDER: str = str(
+        Path(os.environ.get("UPLOAD_FOLDER", BASE_DIR / "uploads")).resolve()
+    )
+    DATABASE_PATH: str = str(
+        Path(
+            os.environ.get(
+                "DATABASE_PATH", BASE_DIR / "database" / "assignments.db"
+            )
+        ).resolve()
+    )
+    NLTK_DATA_DIR: str = str(
+        Path(os.environ.get("NLTK_DATA_DIR", BASE_DIR / "nltk_data")).resolve()
+    )
+
+    # File upload restrictions
+    ALLOWED_EXTENSIONS: frozenset[str] = frozenset({"pdf", "docx", "txt"})
+    MAX_FILE_SIZE_BYTES: int = int(
+        os.environ.get("MAX_FILE_SIZE_BYTES", 5 * 1024 * 1024)  # 5 MB per file
+    )
+    MAX_CONTENT_LENGTH: int = int(
+        os.environ.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024)  # 25 MB total request
+    )
+
+    # CORS settings for React + Vite frontend
+    CORS_ALLOWED_ORIGINS: list[str] = _parse_csv_env(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    )
+
+    # Configurable similarity classification thresholds (percentages 0-100).
+    # Note: These categories are review indicators for teachers, not proof of plagiarism.
+    SIMILARITY_HIGH_THRESHOLD: float = float(
+        os.environ.get("SIMILARITY_HIGH_THRESHOLD", 75.0)
+    )
+    SIMILARITY_MEDIUM_THRESHOLD: float = float(
+        os.environ.get("SIMILARITY_MEDIUM_THRESHOLD", 40.0)
+    )
+
+    # Minimum passage-level similarity ratio (0.0 - 1.0) to report a match.
+    PASSAGE_SIMILARITY_THRESHOLD: float = float(
+        os.environ.get("PASSAGE_SIMILARITY_THRESHOLD", 0.60)
+    )
+
+
+class TestingConfig(Config):
+    """Configuration overrides used during automated Pytest runs."""
+
+    TESTING: bool = True
+    DEBUG: bool = False
