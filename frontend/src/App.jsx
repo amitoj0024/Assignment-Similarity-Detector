@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import LandingPage from './components/LandingPage';
 import PublicUploadPage from './components/PublicUploadPage';
 import {
   analyzeAssignments,
@@ -10,7 +11,9 @@ import {
   fetchAllResults,
   fetchAssignments,
   fetchComparisonReport,
+  fetchCurrentUser,
   fetchSettings,
+  logoutTeacher,
   uploadAssignmentFiles,
   uploadPastedAssignments,
 } from './services/api';
@@ -149,6 +152,7 @@ export default function App() {
   const [infoMessage, setInfoMessage] = useState('');
   const [backendStatus, setBackendStatus] = useState('checking');
   const [copiedUploadLink, setCopiedUploadLink] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
   const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
 
   const stripBase = (pathname) => {
@@ -182,6 +186,9 @@ export default function App() {
 
   const isPublicUploadRoute =
     currentPath === '/submit' || currentPath === '/upload';
+  const isDetectorRoute =
+    currentPath === '/detector' || currentPath === '/app';
+  const isLandingRoute = !isPublicUploadRoute && !isDetectorRoute;
 
   // Check backend health and hydrate persisted assignments, results, and settings from SQLite.
   useEffect(() => {
@@ -193,13 +200,18 @@ export default function App() {
         if (cancelled) return;
         setBackendStatus('online');
 
-        const [assignmentsResp, resultsResp, settingsResp] = await Promise.all([
+        const [assignmentsResp, resultsResp, settingsResp, meResp] = await Promise.all([
           fetchAssignments().catch(() => null),
           fetchAllResults().catch(() => null),
           fetchSettings().catch(() => null),
+          fetchCurrentUser().catch(() => null),
         ]);
 
         if (cancelled) return;
+
+        if (meResp?.authenticated && meResp.user) {
+          setCurrentUser(meResp.user);
+        }
 
         if (settingsResp?.settings) {
           setBackendSettings(settingsResp.settings);
@@ -660,12 +672,34 @@ export default function App() {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logoutTeacher();
+    } catch {
+      // Clear local user state even if session already expired
+    }
+    setCurrentUser(null);
+    navigateTo('/');
+  };
+
+  if (isLandingRoute) {
+    return (
+      <LandingPage
+        currentUser={currentUser}
+        onAuthSuccess={(user) => setCurrentUser(user)}
+        onOpenDetector={() => navigateTo('/detector')}
+        onOpenPublicUpload={() => navigateTo('/submit')}
+      />
+    );
+  }
+
   if (isPublicUploadRoute) {
     return (
       <PublicUploadPage
         backendStatus={backendStatus}
         maxFileSizeMb={backendSettings?.max_file_size_mb ?? 5}
-        onOpenDashboard={() => navigateTo('/')}
+        onOpenHome={() => navigateTo('/')}
+        onOpenDashboard={() => navigateTo('/detector')}
       />
     );
   }
@@ -675,10 +709,26 @@ export default function App() {
       {/* Top Navbar */}
       <header className="navbar">
         <div className="navbar-inner">
-          <a href="#detector" className="brand">
+          <a
+            href={`${basePath}/`}
+            className="brand"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('/');
+            }}
+          >
             Similix
           </a>
           <nav className="nav-links" aria-label="Primary navigation">
+            <a
+              href={`${basePath}/`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/');
+              }}
+            >
+              Home
+            </a>
             <a href="#detector">Detector</a>
             <a href="#how-it-works">How it works</a>
             <a
@@ -699,6 +749,17 @@ export default function App() {
             >
               {copiedUploadLink ? 'Upload link copied!' : 'Share upload link'}
             </button>
+            {currentUser && (
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ padding: '6px 12px', fontSize: '0.82rem' }}
+                onClick={handleLogout}
+                title={`Signed in as ${currentUser.email}`}
+              >
+                Log out
+              </button>
+            )}
             <span
               className={`status-dot ${backendStatus}`}
               title={`Backend API is ${backendStatus}`}

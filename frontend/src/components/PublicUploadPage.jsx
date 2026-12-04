@@ -14,7 +14,12 @@ function getExtension(filename) {
   return filename.split('.').pop().toLowerCase();
 }
 
-export default function PublicUploadPage({ onOpenDashboard, backendStatus, maxFileSizeMb = 5 }) {
+export default function PublicUploadPage({
+  onOpenHome,
+  onOpenDashboard,
+  backendStatus,
+  maxFileSizeMb = 5,
+}) {
   const maxFileSizeBytes = (Math.max(1, Number(maxFileSizeMb) || 5)) * 1024 * 1024;
   const [studentName, setStudentName] = useState('');
   const [queuedFiles, setQueuedFiles] = useState([]);
@@ -139,14 +144,15 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus, maxFi
             className="brand"
             onClick={(e) => {
               e.preventDefault();
-              onOpenDashboard();
+              if (onOpenHome) onOpenHome();
+              else onOpenDashboard();
             }}
           >
             Similix
           </a>
           <nav className="nav-links" aria-label="Primary navigation">
             <a
-              href={`${basePath}/`}
+              href={`${basePath}/detector`}
               onClick={(e) => {
                 e.preventDefault();
                 onOpenDashboard();
