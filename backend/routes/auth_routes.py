@@ -29,22 +29,17 @@ def _account_serializer() -> URLSafeSerializer:
     )
 
 
-def _attach_signed_account_cookie(response, user_id: int, db_path: str) -> None:
-    """Attach a tamper-proof server-signed cookie holding the user's hashed record.
-
-    Allows re-login to succeed on ephemeral serverless runtimes (such as Vercel /tmp
-    SQLite) after a container cold-start, while still verifying the real password hash
-    on every login attempt.
-    """
+def _build_signed_account_token(user_id: int, db_path: str) -> str | None:
+    """Create a tamper-proof server-signed token holding the user's hashed record."""
     with get_connection(db_path) as conn:
         row = conn.execute(
             "SELECT name, email, password_hash, role FROM users WHERE id = ?",
             (int(user_id),),
         ).fetchone()
     if row is None:
-        return
+        return None
 
-    token = _account_serializer().dumps(
+    return _account_serializer().dumps(
         {
             "name": row["name"],
             "email": row["email"],
@@ -52,6 +47,12 @@ def _attach_signed_account_cookie(response, user_id: int, db_path: str) -> None:
             "role": row["role"],
         }
     )
+
+
+def _attach_signed_account_cookie(response, token: str | None) -> None:
+    """Attach the signed account token as an HttpOnly cookie."""
+    if not token:
+        return
     response.set_cookie(
         _ACCOUNT_COOKIE_NAME,
         token,
@@ -63,8 +64,8 @@ def _attach_signed_account_cookie(response, user_id: int, db_path: str) -> None:
 
 
 def _restore_user_from_signed_cookie(email: str, password: str, db_path: str):
-    """If SQLite was reset on a serverless cold-start, verify against the signed cookie."""
-    token = request.cookies.get(_ACCOUNT_COOKIE_NAME)
+    """If SQLite was reset on a serverless cold-start, verify against the signed cookie/header."""
+    token = request.cookies.get(_ACCOUNT_COOKIE_NAME) or request.headers.get("X-Similix-Account")
     if not token:
         return None
     try:
@@ -171,17 +172,19 @@ def register_teacher():
         )
 
     session["user_id"] = user["id"]
+    account_token = _build_signed_account_token(user["id"], db_path)
     response = make_response(
         jsonify(
             {
                 "success": True,
                 "message": "Account created successfully.",
                 "user": user,
+                "account_token": account_token,
             }
         ),
         201,
     )
-    _attach_signed_account_cookie(response, user["id"], db_path)
+    _attach_signed_account_cookie(response, account_token)
     return response
 
 
@@ -214,17 +217,19 @@ def login():
         )
 
     session["user_id"] = user["id"]
+    account_token = _build_signed_account_token(user["id"], db_path)
     response = make_response(
         jsonify(
             {
                 "success": True,
                 "message": "Logged in successfully.",
                 "user": user,
+                "account_token": account_token,
             }
         ),
         200,
     )
-    _attach_signed_account_cookie(response, user["id"], db_path)
+    _attach_signed_account_cookie(response, account_token)
     return response
 
 
@@ -347,15 +352,17 @@ def update_profile():
         conn.commit()
 
     updated = get_user_by_id(int(user_id), db_path=db_path)
+    account_token = _build_signed_account_token(int(user_id), db_path)
     response = make_response(
         jsonify(
             {
                 "success": True,
                 "message": "Profile updated successfully.",
                 "user": updated,
+                "account_token": account_token,
             }
         ),
         200,
     )
-    _attach_signed_account_cookie(response, int(user_id), db_path)
+    _attach_signed_account_cookie(response, account_token)
     return response

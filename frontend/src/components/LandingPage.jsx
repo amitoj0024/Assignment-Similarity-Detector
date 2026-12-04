@@ -1,46 +1,10 @@
-import React, { useState } from 'react';
-import { loginTeacher, registerTeacher } from '../services/api';
+import React from 'react';
 import '../styles/landing.css';
 
 export default function LandingPage({
   onOpenDetector,
   onOpenPublicUpload,
-  currentUser,
-  onAuthSuccess,
 }) {
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-
-  const handleAuthSubmit = async (event) => {
-    event.preventDefault();
-    setAuthError('');
-    setAuthLoading(true);
-    try {
-      const resp =
-        authMode === 'register'
-          ? await registerTeacher({ name, email, password })
-          : await loginTeacher({ email, password });
-
-      if (onAuthSuccess) {
-        onAuthSuccess(resp.user);
-      }
-      setAuthModalOpen(false);
-      setName('');
-      setEmail('');
-      setPassword('');
-      onOpenDetector();
-    } catch (err) {
-      setAuthError(err.message || 'Authentication failed. Please try again.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
   return (
     <div className="landing-root">
       {/* Hero + Navbar */}
@@ -78,27 +42,13 @@ export default function LandingPage({
               >
                 Upload link
               </button>
-              {currentUser ? (
-                <button
-                  type="button"
-                  className="landing-btn-gold"
-                  onClick={onOpenDetector}
-                >
-                  Open App
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="landing-btn-gold"
-                  onClick={() => {
-                    setAuthMode('login');
-                    setAuthError('');
-                    setAuthModalOpen(true);
-                  }}
-                >
-                  Log in
-                </button>
-              )}
+              <button
+                type="button"
+                className="landing-btn-gold"
+                onClick={onOpenDetector}
+              >
+                Use Detector
+              </button>
             </nav>
           </header>
 
@@ -269,141 +219,6 @@ export default function LandingPage({
           </div>
         </div>
       </section>
-
-      {/* Teacher Login / Register Modal */}
-      {authModalOpen && (
-        <div
-          className="auth-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="auth-modal-title"
-          onClick={() => setAuthModalOpen(false)}
-        >
-          <div
-            className="auth-modal-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="auth-modal-header">
-              <h2 id="auth-modal-title">
-                {authMode === 'register' ? 'Create teacher account' : 'Teacher sign in'}
-              </h2>
-              <button
-                type="button"
-                className="auth-modal-close"
-                aria-label="Close"
-                onClick={() => setAuthModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleAuthSubmit}>
-              {authMode === 'register' && (
-                <div className="auth-form-group">
-                  <label htmlFor="auth-name">Full name</label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    required
-                    minLength={2}
-                    placeholder="Prof. Sharma"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    disabled={authLoading}
-                  />
-                </div>
-              )}
-
-              <div className="auth-form-group">
-                <label htmlFor="auth-email">Email</label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  placeholder="teacher@college.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={authLoading}
-                />
-              </div>
-
-              <div className="auth-form-group">
-                <label htmlFor="auth-password">Password</label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  placeholder="At least 8 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={authLoading}
-                />
-              </div>
-
-              {authError && (
-                <div className="alert-banner alert-error" role="alert" style={{ marginBottom: 12 }}>
-                  {authError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="btn-primary"
-                style={{ width: '100%' }}
-                disabled={authLoading}
-              >
-                {authLoading
-                  ? 'Please wait...'
-                  : authMode === 'register'
-                  ? 'Create account & continue'
-                  : 'Log in'}
-              </button>
-            </form>
-
-            <div className="auth-modal-switch">
-              {authMode === 'login' ? (
-                <>
-                  New teacher?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('register');
-                      setAuthError('');
-                    }}
-                  >
-                    Create an account
-                  </button>
-                </>
-              ) : (
-                <>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('login');
-                      setAuthError('');
-                    }}
-                  >
-                    Sign in
-                  </button>
-                </>
-              )}
-              <div style={{ marginTop: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthModalOpen(false);
-                    onOpenDetector();
-                  }}
-                >
-                  Continue directly to Detector →
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

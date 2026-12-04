@@ -685,8 +685,6 @@ export default function App() {
   if (isLandingRoute) {
     return (
       <LandingPage
-        currentUser={currentUser}
-        onAuthSuccess={(user) => setCurrentUser(user)}
         onOpenDetector={() => navigateTo('/detector')}
         onOpenPublicUpload={() => navigateTo('/submit')}
       />

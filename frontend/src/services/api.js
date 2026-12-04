@@ -9,15 +9,55 @@
 import axios from 'axios';
 
 const DEFAULT_PROD_API_BASE = 'https://assignment-similarity-detector-2zcf.vercel.app';
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? DEFAULT_PROD_API_BASE : '')
-).replace(/\/$/, '');
+const ACCOUNT_TOKEN_STORAGE_KEY = 'similix_account_token';
+
+function resolveApiBase() {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    // Use same-origin `/api` on localhost (Vite proxy) and Vercel (vercel.json rewrite)
+    // so cookies stay 100% first-party in Safari and Chrome.
+    if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.vercel.app')) {
+      return '';
+    }
+  }
+  return import.meta.env.PROD ? DEFAULT_PROD_API_BASE : '';
+}
+
+const API_BASE = resolveApiBase();
 
 const apiClient = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
   timeout: 60000,
+});
+
+function getStoredAccountToken() {
+  try {
+    return window.localStorage.getItem(ACCOUNT_TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveAccountToken(token) {
+  if (!token) return;
+  try {
+    window.localStorage.setItem(ACCOUNT_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAccountToken();
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers['X-Similix-Account'] = token;
+  }
+  return config;
 });
 
 async function extractErrorMessage(error) {
@@ -101,6 +141,7 @@ export async function registerTeacher({ name, email, password }) {
     email,
     password,
   });
+  saveAccountToken(data?.account_token);
   return data;
 }
 
@@ -109,6 +150,7 @@ export async function loginTeacher({ email, password }) {
     email,
     password,
   });
+  saveAccountToken(data?.account_token);
   return data;
 }
 
@@ -124,6 +166,7 @@ export async function fetchCurrentUser() {
 
 export async function updateTeacherProfile(payload) {
   const { data } = await apiClient.put('/api/auth/profile', payload);
+  saveAccountToken(data?.account_token);
   return data;
 }
 
