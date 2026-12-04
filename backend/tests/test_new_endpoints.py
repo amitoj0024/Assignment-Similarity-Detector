@@ -341,3 +341,43 @@ def test_malformed_payloads_thresholds_dates_and_unicode_highlights(client):
     assert len(spans["assignment_a_highlights"]) == 2
     assert len(spans["assignment_b_highlights"]) == 2
 
+
+def test_relogin_after_logout_and_serverless_sqlite_reset(client, test_app):
+    from database.db import get_connection
+
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Amitoj Teacher",
+            "email": "amitoj002@gmail.com",
+            "password": "MySecretPassword123!",
+        },
+    )
+    assert reg.status_code == 201
+
+    # Logout clears active session
+    assert client.post("/api/auth/logout").status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+    # Simulate Vercel serverless cold-start wiping /tmp SQLite users table
+    with get_connection(test_app.config["DATABASE_PATH"]) as conn:
+        conn.execute("DELETE FROM users WHERE email = ?", ("amitoj002@gmail.com",))
+        conn.commit()
+
+    # Wrong password must STILL be rejected with 401
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "amitoj002@gmail.com", "password": "WrongPassword999!"},
+    )
+    assert bad_login.status_code == 401
+
+    # Correct password succeeds and restores the account cleanly
+    good_login = client.post(
+        "/api/auth/login",
+        json={"email": "amitoj002@gmail.com", "password": "MySecretPassword123!"},
+    )
+    assert good_login.status_code == 200
+    assert good_login.get_json()["user"]["email"] == "amitoj002@gmail.com"
+    assert client.get("/api/auth/me").status_code == 200
+
+

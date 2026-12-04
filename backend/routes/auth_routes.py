@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 import sqlite3
 
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, make_response, request, session
+from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import (
@@ -18,6 +19,93 @@ from database.db import (
 auth_bp = Blueprint("auth_bp", __name__)
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_ACCOUNT_COOKIE_NAME = "similix_acct"
+
+
+def _account_serializer() -> URLSafeSerializer:
+    return URLSafeSerializer(
+        current_app.config["SECRET_KEY"],
+        salt="similix-teacher-account-v1",
+    )
+
+
+def _attach_signed_account_cookie(response, user_id: int, db_path: str) -> None:
+    """Attach a tamper-proof server-signed cookie holding the user's hashed record.
+
+    Allows re-login to succeed on ephemeral serverless runtimes (such as Vercel /tmp
+    SQLite) after a container cold-start, while still verifying the real password hash
+    on every login attempt.
+    """
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT name, email, password_hash, role FROM users WHERE id = ?",
+            (int(user_id),),
+        ).fetchone()
+    if row is None:
+        return
+
+    token = _account_serializer().dumps(
+        {
+            "name": row["name"],
+            "email": row["email"],
+            "password_hash": row["password_hash"],
+            "role": row["role"],
+        }
+    )
+    response.set_cookie(
+        _ACCOUNT_COOKIE_NAME,
+        token,
+        httponly=True,
+        secure=bool(current_app.config.get("SESSION_COOKIE_SECURE", False)),
+        samesite=current_app.config.get("SESSION_COOKIE_SAMESITE", "Lax"),
+        max_age=60 * 60 * 24 * 30,  # 30 days
+    )
+
+
+def _restore_user_from_signed_cookie(email: str, password: str, db_path: str):
+    """If SQLite was reset on a serverless cold-start, verify against the signed cookie."""
+    token = request.cookies.get(_ACCOUNT_COOKIE_NAME)
+    if not token:
+        return None
+    try:
+        data = _account_serializer().loads(token)
+    except BadSignature:
+        return None
+
+    if not isinstance(data, dict):
+        return None
+    if str(data.get("email", "")).strip().lower() != email:
+        return None
+
+    pw_hash = str(data.get("password_hash") or "")
+    if not pw_hash or not check_password_hash(pw_hash, password):
+        return None
+
+    role = data.get("role") if data.get("role") in ("teacher", "admin", "student") else "teacher"
+    name = str(data.get("name") or "Teacher").strip()
+
+    with get_connection(db_path) as conn:
+        existing = conn.execute(
+            "SELECT id, name, email, role FROM users WHERE email = ?",
+            (email,),
+        ).fetchone()
+        if existing is not None:
+            return dict(existing)
+
+        cursor = conn.execute(
+            """
+            INSERT INTO users (name, email, password_hash, role)
+            VALUES (?, ?, ?, ?)
+            """,
+            (name, email, pw_hash, role),
+        )
+        conn.commit()
+        return {
+            "id": int(cursor.lastrowid),
+            "name": name,
+            "email": email,
+            "role": role,
+        }
 
 
 @auth_bp.route("/api/auth/register", methods=["POST"])
@@ -83,7 +171,7 @@ def register_teacher():
         )
 
     session["user_id"] = user["id"]
-    return (
+    response = make_response(
         jsonify(
             {
                 "success": True,
@@ -93,6 +181,8 @@ def register_teacher():
         ),
         201,
     )
+    _attach_signed_account_cookie(response, user["id"], db_path)
+    return response
 
 
 @auth_bp.route("/api/auth/login", methods=["POST"])
@@ -116,13 +206,15 @@ def login():
     db_path = current_app.config["DATABASE_PATH"]
     user = verify_user_credentials(email=email, password=password, db_path=db_path)
     if user is None:
+        user = _restore_user_from_signed_cookie(email=email, password=password, db_path=db_path)
+    if user is None:
         return (
             jsonify({"success": False, "error": "Invalid email or password."}),
             401,
         )
 
     session["user_id"] = user["id"]
-    return (
+    response = make_response(
         jsonify(
             {
                 "success": True,
@@ -132,6 +224,8 @@ def login():
         ),
         200,
     )
+    _attach_signed_account_cookie(response, user["id"], db_path)
+    return response
 
 
 @auth_bp.route("/api/auth/logout", methods=["POST"])
@@ -253,7 +347,7 @@ def update_profile():
         conn.commit()
 
     updated = get_user_by_id(int(user_id), db_path=db_path)
-    return (
+    response = make_response(
         jsonify(
             {
                 "success": True,
@@ -263,3 +357,5 @@ def update_profile():
         ),
         200,
     )
+    _attach_signed_account_cookie(response, int(user_id), db_path)
+    return response

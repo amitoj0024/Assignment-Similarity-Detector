@@ -5,6 +5,7 @@ Reads sensitive and environment-specific settings from environment variables
 hardcoded in source control.
 """
 
+import hashlib
 import os
 import secrets
 from pathlib import Path
@@ -34,6 +35,19 @@ def _resolve_secret_key() -> str:
     if configured:
         return configured
 
+    if _IS_SERVERLESS:
+        # Derive a consistent signing key across Vercel serverless instances when
+        # SECRET_KEY is not explicitly set in Vercel Environment Variables.
+        seed = "|".join(
+            [
+                os.environ.get("VERCEL_PROJECT_ID", ""),
+                os.environ.get("VERCEL_ORG_ID", ""),
+                os.environ.get("VERCEL_GIT_REPO_ID", ""),
+                os.environ.get("VERCEL_GIT_REPO_SLUG", "similix"),
+            ]
+        )
+        return hashlib.sha256(f"similix-vercel-key:{seed}".encode("utf-8")).hexdigest()
+
     key_file = _RUNTIME_BASE / ".secret_key"
     try:
         key_file.parent.mkdir(parents=True, exist_ok=True)
@@ -62,7 +76,8 @@ class Config:
     SECRET_KEY: str = _resolve_secret_key()
     DEBUG: bool = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
     SESSION_COOKIE_HTTPONLY: bool = True
-    SESSION_COOKIE_SAMESITE: str = "Lax"
+    SESSION_COOKIE_SAMESITE: str = "None" if _IS_SERVERLESS else "Lax"
+    SESSION_COOKIE_SECURE: bool = _IS_SERVERLESS
 
     UPLOAD_FOLDER: str = str(
         Path(os.environ.get("UPLOAD_FOLDER", _RUNTIME_BASE / "uploads")).resolve()
