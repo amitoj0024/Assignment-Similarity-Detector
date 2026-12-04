@@ -2,7 +2,7 @@
 
 .landing-root {
   min-height: 100vh;
-  background-color: #1a0e29;
+  background-color: #000000;
   color: #ffffff;
   font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto,
     Helvetica, Arial, sans-serif;
@@ -15,17 +15,11 @@
   background:
     radial-gradient(
       ellipse 68% 72% at 88% 12%,
-      rgba(247, 134, 74, 0.88) 0%,
-      rgba(181, 68, 97, 0.56) 36%,
-      rgba(68, 28, 86, 0.35) 66%,
-      rgba(26, 14, 41, 0) 100%
+      rgba(247, 134, 74, 0.72) 0%,
+      rgba(181, 68, 97, 0.36) 36%,
+      rgba(0, 0, 0, 0) 75%
     ),
-    radial-gradient(
-      ellipse 55% 60% at 15% 85%,
-      rgba(74, 30, 102, 0.45) 0%,
-      rgba(26, 14, 41, 0) 75%
-    ),
-    linear-gradient(160deg, #1b0d2c 0%, #241136 52%, #180c26 100%);
+    #000000;
   padding-bottom: 84px;
 }
 
@@ -183,12 +177,12 @@
 }
 
 .landing-ranked-card {
-  background: rgba(27, 16, 40, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(12, 12, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   padding: 22px 24px 24px;
   backdrop-filter: blur(14px);
-  box-shadow: 0 22px 50px rgba(10, 4, 20, 0.36);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
 }
 
 .landing-ranked-header {
@@ -362,7 +356,7 @@
 
 /* Bottom Section: How it works */
 .landing-how-section {
-  background: #1a0e29;
+  background: #000000;
   color: #ffffff;
   padding: 76px 0 88px;
 }
