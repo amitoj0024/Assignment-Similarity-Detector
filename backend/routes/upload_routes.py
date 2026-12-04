@@ -61,11 +61,12 @@ def upload_assignments():
 
     # Mode 1: Multipart file upload (PDF, DOCX, TXT)
     if request.files:
-        uploaded_files = (
-            request.files.getlist("files")
-            or request.files.getlist("files[]")
-            or request.files.getlist("file")
-        )
+        # Collect every supported field name before filtering empty placeholders.
+        # Picking the first non-empty list would ignore real files submitted under
+        # a different field when a browser also posts an empty file input.
+        uploaded_files: list = []
+        for field in ("files", "files[]", "file"):
+            uploaded_files.extend(request.files.getlist(field))
         if not uploaded_files:
             uploaded_files = [
                 f for key in request.files for f in request.files.getlist(key)

@@ -4,7 +4,7 @@
 **Public Document Upload Link:** https://assignment-similarity-detector-p1p7.vercel.app/submit  
 **GitHub Pages Mirror:** https://amitoj0024.github.io/Assignment-Similarity-Detector/
 
-[![CI & Deploy to GitHub](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml/badge.svg)](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml)
+[![Backend CI](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml/badge.svg)](https://github.com/amitoj0024/Assignment-Similarity-Detector/actions/workflows/deploy.yml)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/amitoj0024/Assignment-Similarity-Detector)
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/amitoj0024/Assignment-Similarity-Detector)
 
@@ -59,6 +59,11 @@ Assignment-Similarity-Detector/
 │   └── workflows/
 │       └── deploy.yml            # GitHub Actions: pytest CI -> GitHub Pages + GHCR Docker image
 ├── Dockerfile                    # Multi-stage image (React dist + Flask + NLTK + Gunicorn)
+├── demo/                         # Sample TXT/PDF/DOCX submissions to verify the model
+│   ├── student_1.txt
+│   ├── student_2.pdf
+│   ├── student_3.docx
+│   └── README.md
 ├── README.md
 ├── backend/
 │   ├── app.py                    # Flask app factory, API blueprints, & SPA static serving
@@ -106,7 +111,7 @@ Assignment-Similarity-Detector/
 
 1. Open **Settings → Pages** in `https://github.com/amitoj0024/Assignment-Similarity-Detector`.
 2. Under **Build and deployment → Source**, select **GitHub Actions**.
-3. Wait for the **CI & Deploy to GitHub** workflow in the **Actions** tab to finish.
+3. Wait for the **Backend CI** workflow in the **Actions** tab to finish.
 4. Your site is live at:
    - `https://amitoj0024.github.io/Assignment-Similarity-Detector/`
    - `https://amitoj0024.github.io/Assignment-Similarity-Detector/submit`
@@ -151,6 +156,17 @@ Open `http://localhost:5173/` for the detector workspace or `http://localhost:51
 
 ```bash
 backend/.venv/bin/pytest backend/tests -v
+```
+
+### 5. Quick demo check
+
+Upload the three files in [`demo/`](demo/) (`student_1.txt`, `student_2.pdf`,
+`student_3.docx`) in the web app and click **Check similarity**. They share most
+of their text, so you should see 3 pairs at roughly 70–80% similarity with shared
+passages highlighted. The same flow is verified automatically by:
+
+```bash
+backend/.venv/bin/pytest backend/tests/test_demo_files.py -v
 ```
 
 ---

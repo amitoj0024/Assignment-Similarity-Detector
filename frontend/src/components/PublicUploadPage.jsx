@@ -2,7 +2,6 @@ import React, { useRef, useState } from 'react';
 import { uploadAssignmentFiles } from '../services/api';
 
 const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt'];
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB per file
 
 function formatBytes(bytes) {
   if (!bytes || bytes < 1024) return `${bytes || 0} B`;
@@ -15,7 +14,8 @@ function getExtension(filename) {
   return filename.split('.').pop().toLowerCase();
 }
 
-export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
+export default function PublicUploadPage({ onOpenDashboard, backendStatus, maxFileSizeMb = 5 }) {
+  const maxFileSizeBytes = (Math.max(1, Number(maxFileSizeMb) || 5)) * 1024 * 1024;
   const [studentName, setStudentName] = useState('');
   const [queuedFiles, setQueuedFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,8 +49,8 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
         rejected.push(`${file.name} (empty file)`);
         return;
       }
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        rejected.push(`${file.name} (exceeds 5 MB limit)`);
+      if (file.size > maxFileSizeBytes) {
+        rejected.push(`${file.name} (exceeds ${maxFileSizeMb} MB limit)`);
         return;
       }
       valid.push(file);
@@ -58,7 +58,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
 
     if (rejected.length > 0) {
       setErrorMessage(
-        `Skipped invalid file(s): ${rejected.join(', ')}. Allowed: PDF, DOCX, TXT up to 5 MB each.`
+        `Skipped invalid file(s): ${rejected.join(', ')}. Allowed: PDF, DOCX, TXT up to ${maxFileSizeMb} MB each.`
       );
     }
 
@@ -126,6 +126,7 @@ export default function PublicUploadPage({ onOpenDashboard, backendStatus }) {
       setTimeout(() => setCopiedLink(false), 2500);
     } catch {
       setCopiedLink(false);
+      setErrorMessage(`Clipboard unavailable. Share this link instead: ${shareUrl}`);
     }
   };
 

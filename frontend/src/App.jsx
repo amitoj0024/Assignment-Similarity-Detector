@@ -219,8 +219,29 @@ export default function App() {
               dirty: false,
             }))
           );
-          setSubmissions(hydrated);
-          setActiveLocalId(hydrated[0].localId);
+
+          // Re-hydration also runs when returning from /submit. Never overwrite
+          // tabs the teacher has typed into or pasted but not yet analyzed.
+          // Empty placeholder tabs are not real edits and can be replaced safely.
+          const unsaved = submissions.filter(
+            (item) => item.dirty && (item.text || '').trim().length > 0
+          );
+          if (unsaved.length > 0) {
+            const knownBackendIds = new Set(
+              submissions.map((item) => item.backendId).filter(Boolean)
+            );
+            const fresh = hydrated.filter((item) => !knownBackendIds.has(item.backendId));
+            const merged = renumberStudentLabels([...unsaved, ...fresh]);
+            setSubmissions(merged);
+            setActiveLocalId((currentId) =>
+              merged.some((item) => item.localId === currentId)
+                ? currentId
+                : merged[0].localId
+            );
+          } else {
+            setSubmissions(hydrated);
+            setActiveLocalId(hydrated[0].localId);
+          }
         }
 
         const storedResults = resultsResp?.results || [];
@@ -434,6 +455,12 @@ export default function App() {
     setErrorMessage('');
     setInfoMessage('');
     setIsAnalyzing(true);
+    // Old pairs belong to the previous set of submissions; don't show them
+    // while a new analysis is running.
+    setResults([]);
+    setUnscored([]);
+    setSelectedResultId(null);
+    setDetailedReport(null);
 
     try {
       const syncedList = [...itemsToAnalyze];
@@ -637,6 +664,7 @@ export default function App() {
     return (
       <PublicUploadPage
         backendStatus={backendStatus}
+        maxFileSizeMb={backendSettings?.max_file_size_mb ?? 5}
         onOpenDashboard={() => navigateTo('/')}
       />
     );

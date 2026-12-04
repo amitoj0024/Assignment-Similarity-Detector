@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Optional
-from zipfile import BadZipFile
 
 import docx
 import pymupdf
@@ -157,7 +156,7 @@ def extract_text_from_docx(file_path: str | Path) -> str:
     path = Path(file_path)
     try:
         document = docx.Document(str(path))
-    except (BadZipFile, Exception) as exc:
+    except Exception as exc:
         raise FileExtractionError(
             f"Failed to read DOCX file '{path.name}': file may be corrupted or invalid."
         ) from exc

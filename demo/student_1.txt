@@ -1,0 +1,11 @@
+Student 1 - Data Structures Assignment: Stacks
+
+A stack is a linear data structure that follows the last in first out principle. Elements are added and removed only from the top of the stack, which is usually called the push and pop operation.
+
+Because the most recently added element is the first one removed, stacks are used for function call management, expression evaluation, backtracking algorithms, and the undo feature in text editors.
+
+A stack can be implemented with a fixed size array and an integer top pointer. Push writes the new value and increments the pointer, while pop reads the current value and decrements it. Both operations run in constant time, although the array version can overflow when it is full.
+
+A linked implementation stores each element in a node pointing to the one below it. The head of the list acts as the top, so push and pop only relink a single pointer and the structure grows dynamically as needed.
+
+I tested my implementation with a driver program that pushes five integers and pops them back in reverse order.

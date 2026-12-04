@@ -7,6 +7,8 @@ venv/
 
 # Environment & local secrets
 .env
+.secret_key
+backend/.secret_key
 
 # Runtime database, NLTK corpora, & uploaded student assignments
 backend/database/*.db
